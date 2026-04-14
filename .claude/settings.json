@@ -56,7 +56,9 @@
       "Bash(.venv/Scripts/qr-decode \"qrcodes/M55 50ml.pdf\" --page 1 --output-format gs1-table --columns \"Source,Page,Status,GS1\" --quiet)",
       "Bash(git rm:*)",
       "Bash(git add:*)",
-      "Bash(git commit -m ':*)"
+      "Bash(git commit -m ':*)",
+      "Bash(git branch:*)",
+      "Bash(git remote:*)"
     ]
   }
 }
