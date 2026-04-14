@@ -1,0 +1,38 @@
+[build-system]
+requires = ['hatchling']
+build-backend = 'hatchling.build'
+
+[project]
+name = 'qr2s'
+version = '0.1.0'
+description = 'CLI tool to decode GS1 QR/DataMatrix codes from PDF pages and image files — optimized for AI agents'
+requires-python = '>=3.11'
+authors = [{ name = 'teocci' }]
+dependencies = [
+    'pymupdf>=1.24.0',
+    'pyzbar>=0.1.9',
+    'pylibdmtx>=0.1.10',
+    'pillow>=10.3.0',
+    'click>=8.1.7',
+    'rich>=13.7.1',
+]
+
+[project.scripts]
+qr-decode = 'qr2s.cli:main'
+
+[project.optional-dependencies]
+dev = [
+    'pytest>=8.2.0',
+    'pytest-cov>=5.0.0',
+    'pytest-mock>=3.14.0',
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ['src/qr2s']
+
+[tool.pytest.ini_options]
+testpaths = ['tests']
+addopts = '--cov=qr2s --cov-report=term-missing'
+
+[tool.coverage.run]
+source = ['src']
