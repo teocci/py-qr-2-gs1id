@@ -29,6 +29,10 @@ GS1_VARIABLE_MAX_LEN: int = 20
 DECODE_ENCODING_PRIMARY: str = 'utf-8'
 DECODE_ENCODING_FALLBACK: str = 'latin-1'
 
+# DataMatrix fallback scales tried when primary decode fails.
+# pylibdmtx is sensitive to exact pixel dimensions; rescaling often fixes it.
+DMTX_FALLBACK_SCALES: tuple[float, ...] = (0.5, 0.67, 1.33)
+
 # Supported file extensions
 IMAGE_EXTENSIONS: frozenset[str] = frozenset({'.png', '.jpg', '.jpeg', '.tiff', '.tif', '.bmp', '.webp'})
 PDF_EXTENSIONS: frozenset[str] = frozenset({'.pdf'})

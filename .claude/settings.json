@@ -54,11 +54,17 @@
       "Bash(.venv/Scripts/python -m pytest tests/ -v --tb=short)",
       "Bash(.venv/Scripts/qr-decode \"qrcodes/M55 50ml.pdf\" --page 1 --output-format json --quiet)",
       "Bash(.venv/Scripts/qr-decode \"qrcodes/M55 50ml.pdf\" --page 1 --output-format gs1-table --columns \"Source,Page,Status,GS1\" --quiet)",
+      "Bash(git status)",
+      "Bash(git diff)",
+      "Bash(git log *)",
       "Bash(git rm:*)",
       "Bash(git add:*)",
       "Bash(git commit -m ':*)",
       "Bash(git branch:*)",
-      "Bash(git remote:*)"
+      "Bash(git remote:*)",
+      "Bash(.venv/Scripts/qr-decode \"qrcodes/U19 50ml.pdf\" --page 582 --output-format gs1-table --show-error)",
+      "Read(//d d:/teocci/code/python/**)",
+      "Bash(python3)"
     ]
   }
 }

@@ -13,7 +13,7 @@ from PIL import Image
 from pylibdmtx.pylibdmtx import decode as dmtx_decode
 from pyzbar import pyzbar
 
-from qr2s.constants import DECODE_ENCODING_FALLBACK, DECODE_ENCODING_PRIMARY
+from qr2s.constants import DECODE_ENCODING_FALLBACK, DECODE_ENCODING_PRIMARY, DMTX_FALLBACK_SCALES
 from qr2s.models.result import GS1Record, QRResult
 from qr2s.parsers.gs1 import GS1Parser
 
@@ -70,25 +70,35 @@ def _try_pyzbar(image: Image.Image) -> tuple[str, str] | None:
 def _try_dmtx(image: Image.Image) -> tuple[str, str] | None:
     '''Try decoding with pylibdmtx (DataMatrix codes).
 
+    Attempts the image at its original size first, then retries at each scale
+    in DMTX_FALLBACK_SCALES. pylibdmtx can fail at certain exact pixel
+    dimensions, and rescaling reliably recovers those cases.
+
     Args:
         image: PIL image to scan.
 
     Returns:
         Tuple of (raw_data, DATAMATRIX_TYPE) if found, else None.
     '''
-    try:
-        results = dmtx_decode(image)
-    except Exception as exc:
-        logger.debug('pylibdmtx failed: %s', exc)
-        return None
-
-    if not results:
-        return None
-
-    result = results[0]
-    if len(results) > 1:
-        logger.debug('pylibdmtx: multiple symbols, using first')
-    return _decode_bytes(result.data), DATAMATRIX_TYPE
+    candidates = [image] + [
+        image.resize(
+            (max(1, int(image.width * s)), max(1, int(image.height * s))),
+            Image.LANCZOS,
+        )
+        for s in DMTX_FALLBACK_SCALES
+    ]
+    for candidate in candidates:
+        try:
+            results = dmtx_decode(candidate)
+        except Exception as exc:
+            logger.debug('pylibdmtx failed: %s', exc)
+            continue
+        if not results:
+            continue
+        if len(results) > 1:
+            logger.debug('pylibdmtx: multiple symbols, using first')
+        return _decode_bytes(results[0].data), DATAMATRIX_TYPE
+    return None
 
 
 def decode_image(
