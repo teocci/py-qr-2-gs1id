@@ -4,7 +4,7 @@ build-backend = 'hatchling.build'
 
 [project]
 name = 'qr2s'
-version = '0.1.0'
+version = '0.2.0'
 description = 'CLI tool to decode GS1 QR/DataMatrix codes from PDF pages and image files — optimized for AI agents'
 requires-python = '>=3.11'
 authors = [{ name = 'teocci' }]
