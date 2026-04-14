@@ -113,3 +113,4 @@ output.txt
 qrcodes/
 
 settings.local.json
+*_debug.png
