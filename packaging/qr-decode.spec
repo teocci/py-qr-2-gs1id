@@ -55,6 +55,7 @@ exe = EXE(
     pyz,
     a.scripts,
     [],
+    exclude_binaries=True,  # required for onedir mode — binaries go to COLLECT, not EXE
     name='qr-decode',
     debug=False,
     bootloader_ignore_signals=False,
