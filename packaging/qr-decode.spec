@@ -5,19 +5,27 @@ Run from repo root:
     pyinstaller packaging/qr-decode.spec --noconfirm --clean
 Output: dist/qr-decode/  (directory — no temp-dir extraction, fast CLI startup)
 '''
-from PyInstaller.utils.hooks import collect_all, collect_dynamic_libs
+import sys
+from PyInstaller.utils.hooks import collect_submodules, collect_dynamic_libs
 
-# Gather pyzbar binaries (ships zbar DLLs on Windows; needs system lib on POSIX)
-pyzbar_datas, pyzbar_binaries, pyzbar_hidden = collect_all('pyzbar')
+# Hidden imports — pyzbar and pylibdmtx use ctypes at runtime; PyInstaller
+# static analysis misses them.
+pyzbar_hidden = collect_submodules('pyzbar')
+dmtx_hidden = collect_submodules('pylibdmtx')
 
-# Gather pylibdmtx binaries
-dmtx_datas, dmtx_binaries, dmtx_hidden = collect_all('pylibdmtx')
+# Native DLLs are only bundled inside the Python package on Windows.
+# On macOS/Linux, libzbar and libdmtx are installed as system libraries and
+# are found by ctypes at runtime without being bundled in the dist directory.
+extra_binaries = []
+if sys.platform == 'win32':
+    extra_binaries += collect_dynamic_libs('pyzbar')
+    extra_binaries += collect_dynamic_libs('pylibdmtx')
 
 a = Analysis(
     ['entrypoint.py'],
     pathex=[],
-    binaries=pyzbar_binaries + dmtx_binaries,
-    datas=pyzbar_datas + dmtx_datas,
+    binaries=extra_binaries,
+    datas=[],
     hiddenimports=(
         pyzbar_hidden
         + dmtx_hidden
@@ -65,7 +73,6 @@ exe = EXE(
 coll = COLLECT(
     exe,
     a.binaries,
-    a.zipfiles,
     a.datas,
     strip=False,
     upx=True,
