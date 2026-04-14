@@ -14,6 +14,7 @@ from qr2s.constants import (
     DEBUG_LOG_LEVEL,
     ENV_DPI,
     ENV_LOG_LEVEL,
+    ENV_OUTPUT_DIR,
     ENV_OUTPUT_FORMAT,
     VALID_OUTPUT_FORMATS,
 )
@@ -75,8 +76,9 @@ class AppConfig:
 
     Attributes:
         dpi: Rendering DPI for PDF pages.
-        output_format: One of 'json', 'ndjson', 'csv', 'table'.
+        output_format: One of 'json', 'ndjson', 'csv', 'table', 'gs1', 'gs1-table', 'gs1-csv'.
         output_file: Optional path to write output; None means stdout.
+        output_dir: Optional directory; one file per source written here.
         pages: Optional set of 1-based page numbers to process; None means all.
         log_level: Python logging level name.
         verbose: Whether debug logging is enabled (overrides log_level).
@@ -87,6 +89,7 @@ class AppConfig:
     dpi: int = field(default_factory=_dpi_from_env)
     output_format: str = field(default_factory=_output_format_from_env)
     output_file: str | None = None
+    output_dir: str | None = field(default_factory=lambda: os.getenv(ENV_OUTPUT_DIR))
     pages: set[int] | None = None
     log_level: str = field(default_factory=_log_level_from_env)
     verbose: bool = False

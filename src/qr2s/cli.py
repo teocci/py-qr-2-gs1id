@@ -17,6 +17,7 @@ import click
 
 from qr2s.config import AppConfig
 from qr2s.constants import (
+    FORMAT_EXTENSIONS,
     GS1_TABLE_DEFAULT_COLUMNS,
     GS1_TABLE_VALID_COLUMNS,
     VALID_OUTPUT_FORMATS,
@@ -89,11 +90,11 @@ def _resolve_columns(
     Raises:
         AppError: If an invalid column name is provided.
     '''
-    if output_format != 'gs1-table':
+    if output_format not in ('gs1-table', 'gs1-csv'):
         if columns_str is not None:
-            logger.warning('--columns is only used with --output-format gs1-table')
+            logger.warning('--columns is only used with --output-format gs1-table or gs1-csv')
         if show_error:
-            logger.warning('--show-error is only used with --output-format gs1-table')
+            logger.warning('--show-error is only used with --output-format gs1-table or gs1-csv')
         return None
 
     if columns_str is not None:
@@ -151,6 +152,32 @@ def _write_output(text: str, output_file: str | None) -> None:
         click.echo(text)
 
 
+def _write_output_dir(
+    all_results: list[QRResult],
+    output_dir: str,
+    fmt: str,
+    columns: list[str] | None,
+) -> None:
+    '''Write one formatted output file per source into a directory.
+
+    Args:
+        all_results: All decoded results across all source files.
+        output_dir: Path to the output directory (created if absent).
+        fmt: Output format name.
+        columns: Optional column list for gs1-table / gs1-csv formats.
+    '''
+    ext = FORMAT_EXTENSIONS[fmt]
+    out_path = Path(output_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+    sources = dict.fromkeys(r.source for r in all_results)  # preserves insertion order
+    for source in sources:
+        group = [r for r in all_results if r.source == source]
+        text = format_results(group, fmt, columns=columns)
+        dest = out_path / (Path(source).stem + ext)
+        dest.write_text(text + '\n', encoding='utf-8')
+        logger.info('Wrote %s (%d records)', dest, len(group))
+
+
 @click.command()
 @click.argument('files', nargs=-1, required=True, type=click.Path(exists=True))
 @click.option('--page', type=int, default=None, help='Single page number (overrides --pages).')
@@ -162,6 +189,12 @@ def _write_output(text: str, output_file: str | None) -> None:
     help='Output format.',
 )
 @click.option('--output-file', type=click.Path(), default=None, help='Write output to file.')
+@click.option(
+    '--output-dir', 'output_dir',
+    type=click.Path(file_okay=False),
+    default=None,
+    help='Write one output file per source into this directory.',
+)
 @click.option('--quiet', is_flag=True, default=False, help='Suppress all stderr output.')
 @click.option('--verbose', is_flag=True, default=False, help='Enable debug logging to stderr.')
 @click.option('--no-gs1', is_flag=True, default=False, help='Skip GS1 parsing.')
@@ -175,6 +208,7 @@ def main(
     pages: str | None,
     output_format: str | None,
     output_file: str | None,
+    output_dir: str | None,
     quiet: bool,
     verbose: bool,
     no_gs1: bool,
@@ -187,11 +221,15 @@ def main(
     and outputs structured results as JSON, NDJSON, CSV, or a table.
     '''
     try:
+        if output_file and output_dir:
+            raise AppError('--output-file and --output-dir are mutually exclusive.')
+
         page_filter = _resolve_pages(page, pages)
 
         config = AppConfig(
             pages=page_filter,
             output_file=output_file,
+            output_dir=output_dir,
             verbose=verbose,
             quiet=quiet,
             no_gs1=no_gs1,
@@ -213,8 +251,11 @@ def main(
             results = _process_file(file_path, config)
             all_results.extend(results)
 
-        output = format_results(all_results, config.output_format, columns=config.columns)
-        _write_output(output, config.output_file)
+        if config.output_dir:
+            _write_output_dir(all_results, config.output_dir, config.output_format, config.columns)
+        else:
+            output = format_results(all_results, config.output_format, columns=config.columns)
+            _write_output(output, config.output_file)
 
         has_failures = any(not r.success for r in all_results)
         sys.exit(EXIT_PARTIAL if has_failures else EXIT_SUCCESS)

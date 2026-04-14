@@ -6,7 +6,7 @@
 |-------------|------------------------------|
 | Phase       | 5 / 5                        |
 | Status      | DONE                         |
-| Last update | 2026-04-14                   |
+| Last update | 2026-04-14 (post-5)          |
 | Next action | Project complete              |
 | Blocked by  | None                         |
 
@@ -144,3 +144,56 @@ qr-decode "qrcodes/M55 50ml.pdf" --page 1 --output-format gs1-table --quiet
 qr-decode "qrcodes/M55 50ml.pdf" --page 9 --output-format gs1 --quiet
 0108681301013184215J97Si4C96tee
 ```
+
+---
+
+## Post-Phase 5 — Fixes & Features
+
+### F-1: DataMatrix decode fix — `pylibdmtx` pixel-dimension sensitivity
+
+**Problem:** `pylibdmtx` silently fails on certain exact rendered pixel sizes (e.g. 354×213 at
+300 DPI). `U19 50ml.pdf` pages 14 and 582 were reporting `FAIL / no barcode found` despite a
+clearly visible DataMatrix code.
+
+**Fix:** `_try_dmtx()` in `processors/qr_decoder.py` now retries with rescaled images before
+giving up. Fallback scales `(0.5, 0.67, 1.33)` are defined as `DMTX_FALLBACK_SCALES` in
+`constants.py`. Zero overhead when the primary decode succeeds.
+
+### I-1: `gs1-csv` output format
+
+**Added:** `--output-format gs1-csv` — machine-readable CSV using the same selectable columns as
+`gs1-table`. Supports `--columns` and `--show-error`. Status column outputs plain `OK`/`FAIL`
+(no Rich markup).
+
+**Files changed:** `constants.py`, `formatters.py` (`format_gs1_csv()`, `_gs1_table_cell(plain=)`),
+`cli.py` (`_resolve_columns` guard), tests.
+
+### I-2: `--output-dir` option
+
+**Added:** `--output-dir PATH` — processes multiple source files and writes one output file per
+source into the given directory (created if absent). Filename = source basename + format extension
+(`FORMAT_EXTENSIONS` map in `constants.py`). Mutually exclusive with `--output-file`.
+Also available via env var `QR2S_OUTPUT_DIR`.
+
+**Files changed:** `constants.py` (`FORMAT_EXTENSIONS`, `ENV_OUTPUT_DIR`), `config.py`
+(`output_dir` field), `cli.py` (`--output-dir` option, `_write_output_dir()` helper), tests.
+
+**Example:**
+```bash
+qr-decode qrcodes/*.pdf \
+    --output-format gs1-csv \
+    --columns "Page,GS1-ID" \
+    --output-dir outputs/
+```
+Produces `outputs/M55 50ml.csv`, `outputs/U19 50ml.csv`, etc. — cross-platform, no shell loop.
+
+### F-2: CSV double-newline fix (Windows)
+
+**Problem:** `csv.writer` defaults to `\r\n` per row; `write_text()` in text mode on Windows
+then translates `\n` → `\r\n`, producing `\r\r\n` — a blank line between every row.
+
+**Fix:** `lineterminator='\n'` added to both `csv.writer` (in `format_gs1_csv`) and
+`csv.DictWriter` (in `format_csv`) in `formatters.py`.
+
+### Test results (post-phase)
+- 189/189 passed · 98% overall coverage

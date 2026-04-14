@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git commit:*)",
+      "Bash(git tag -a v0.1.0 -m 'Release v0.1.0 — first bundle:*)",
+      "Bash(gh run:*)",
+      "Bash(git tag:*)"
+    ]
+  }
+}

@@ -331,3 +331,97 @@ class TestCLIOptions:
         )
 
         assert result.exit_code == 2
+
+
+class TestOutputDir:
+    '''Tests for --output-dir option.'''
+
+    @patch('qr2s.cli.iter_source')
+    @patch('qr2s.cli.decode_image')
+    def test_output_dir_creates_files(self, mock_decode, mock_iter, runner, tmp_path):
+        f1 = tmp_path / 'a.pdf'
+        f2 = tmp_path / 'b.pdf'
+        f1.write_bytes(b'fake')
+        f2.write_bytes(b'fake')
+        out_dir = tmp_path / 'outputs'
+        img = MagicMock()
+        mock_iter.side_effect = [iter([(1, img)]), iter([(1, img)])]
+        mock_decode.side_effect = [
+            _make_qr_result(source='a.pdf'),
+            _make_qr_result(source='b.pdf'),
+        ]
+
+        result = runner.invoke(
+            main, [str(f1), str(f2), '--output-dir', str(out_dir), '--quiet'],
+        )
+
+        assert result.exit_code == 0
+        assert (out_dir / 'a.json').exists()
+        assert (out_dir / 'b.json').exists()
+
+    @patch('qr2s.cli.iter_source')
+    @patch('qr2s.cli.decode_image')
+    def test_output_dir_filename_matches_source(self, mock_decode, mock_iter, runner, tmp_path):
+        pdf = tmp_path / 'M55 50ml.pdf'
+        pdf.write_bytes(b'fake')
+        out_dir = tmp_path / 'outputs'
+        img = MagicMock()
+        mock_iter.return_value = iter([(1, img)])
+        mock_decode.return_value = _make_qr_result(source='M55 50ml.pdf')
+
+        runner.invoke(
+            main, [str(pdf), '--output-dir', str(out_dir), '--quiet'],
+        )
+
+        assert (out_dir / 'M55 50ml.json').exists()
+
+    @patch('qr2s.cli.iter_source')
+    @patch('qr2s.cli.decode_image')
+    def test_output_dir_created_if_missing(self, mock_decode, mock_iter, runner, tmp_path):
+        pdf = tmp_path / 'test.pdf'
+        pdf.write_bytes(b'fake')
+        out_dir = tmp_path / 'new' / 'subdir'
+        img = MagicMock()
+        mock_iter.return_value = iter([(1, img)])
+        mock_decode.return_value = _make_qr_result()
+
+        result = runner.invoke(
+            main, [str(pdf), '--output-dir', str(out_dir), '--quiet'],
+        )
+
+        assert result.exit_code == 0
+        assert out_dir.is_dir()
+
+    def test_output_dir_mutual_exclusive_with_output_file(self, runner, tmp_path):
+        pdf = tmp_path / 'test.pdf'
+        pdf.write_bytes(b'fake')
+        out_file = tmp_path / 'out.json'
+        out_dir = tmp_path / 'outputs'
+
+        result = runner.invoke(
+            main, [str(pdf), '--output-file', str(out_file), '--output-dir', str(out_dir), '--quiet'],
+        )
+
+        assert result.exit_code == 2
+
+    @patch('qr2s.cli.iter_source')
+    @patch('qr2s.cli.decode_image')
+    def test_output_dir_gs1_csv_two_columns(self, mock_decode, mock_iter, runner, tmp_path):
+        pdf = tmp_path / 'test.pdf'
+        pdf.write_bytes(b'fake')
+        out_dir = tmp_path / 'outputs'
+        img = MagicMock()
+        mock_iter.return_value = iter([(1, img)])
+        mock_decode.return_value = _make_qr_result()
+
+        result = runner.invoke(
+            main,
+            [str(pdf), '--output-format', 'gs1-csv', '--columns', 'Page,GS1-ID',
+             '--output-dir', str(out_dir), '--quiet'],
+        )
+
+        assert result.exit_code == 0
+        csv_file = out_dir / 'test.csv'
+        assert csv_file.exists()
+        content = csv_file.read_text(encoding='utf-8')
+        assert content.startswith('Page,GS1-ID')

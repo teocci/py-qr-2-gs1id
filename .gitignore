@@ -108,6 +108,8 @@ neo4j_data/
 knowledge_base/
 data/
 logs/
-output/
+outputs/
 output.txt
 qrcodes/
+
+settings.local.json

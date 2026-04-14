@@ -4,9 +4,12 @@ import json
 
 import pytest
 
+import csv as csv_module
+
 from qr2s.formatters import (
     format_csv,
     format_gs1,
+    format_gs1_csv,
     format_gs1_table,
     format_json,
     format_ndjson,
@@ -242,6 +245,72 @@ class TestFormatResults:
         assert 'Page' in result
         assert 'GS1' in result
 
+    def test_gs1_csv_dispatch(self, sample_qr_result):
+        result = format_results([sample_qr_result], 'gs1-csv')
+        assert 'Source' in result
+        assert 'GS1-ID' in result
+        assert '0108681301013184215BaZG4vZh1Qf' in result
+
+    def test_gs1_csv_dispatch_with_columns(self, sample_qr_result):
+        result = format_results(
+            [sample_qr_result], 'gs1-csv', columns=['Page', 'GS1-ID'],
+        )
+        assert 'Page' in result
+        assert 'GS1-ID' in result
+
     def test_unknown_format_raises(self, sample_qr_result):
         with pytest.raises(KeyError):
             format_results([sample_qr_result], 'xml')
+
+
+class TestFormatGs1Csv:
+    '''Tests for format_gs1_csv().'''
+
+    def test_empty_list(self):
+        result = format_gs1_csv([])
+        lines = result.split('\n')
+        assert lines[0] == 'Source,Page,Status,GS1-ID'
+        assert len(lines) == 1
+
+    def test_default_columns(self, sample_qr_result):
+        result = format_gs1_csv([sample_qr_result])
+        rows = list(csv_module.reader(result.splitlines()))
+        assert rows[0] == ['Source', 'Page', 'Status', 'GS1-ID']
+        assert len(rows) == 2
+
+    def test_custom_columns_page_gs1id(self, sample_qr_result):
+        result = format_gs1_csv([sample_qr_result], columns=['Page', 'GS1-ID'])
+        rows = list(csv_module.reader(result.splitlines()))
+        assert rows[0] == ['Page', 'GS1-ID']
+        assert rows[1][0] == '1'
+        assert rows[1][1] == '0108681301013184215BaZG4vZh1Qf'
+
+    def test_failed_result_empty_gs1(self, failed_qr_result):
+        result = format_gs1_csv([failed_qr_result])
+        rows = list(csv_module.reader(result.splitlines()))
+        assert rows[1][3] == ''  # GS1-ID empty for failures
+
+    def test_with_error_column(self, failed_qr_result):
+        cols = ['Source', 'Page', 'Status', 'GS1-ID', 'Error']
+        result = format_gs1_csv([failed_qr_result], columns=cols)
+        rows = list(csv_module.reader(result.splitlines()))
+        assert rows[0][-1] == 'Error'
+        assert rows[1][-1] == 'no barcode found'
+
+    def test_mixed_results(self, mixed_results):
+        result = format_gs1_csv(mixed_results)
+        rows = list(csv_module.reader(result.splitlines()))
+        assert len(rows) == 3  # header + 2 data rows
+        statuses = [r[2] for r in rows[1:]]
+        assert 'OK' in statuses
+        assert 'FAIL' in statuses
+
+    def test_output_is_parseable_csv(self, mixed_results):
+        result = format_gs1_csv(mixed_results)
+        rows = list(csv_module.reader(result.splitlines()))
+        assert all(len(row) == 4 for row in rows)  # default 4 columns
+
+    def test_no_trailing_newline(self, sample_qr_result):
+        result = format_gs1_csv([sample_qr_result])
+        assert not result.endswith('\n')
+        assert not result.endswith('\r')

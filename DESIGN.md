@@ -6,7 +6,7 @@
 |-------------|------------------------------|
 | Phase       | 5 / 5                        |
 | Version     | 0.1.0                        |
-| Last update | 2026-04-14                   |
+| Last update | 2026-04-14 (post-5)          |
 
 ---
 
@@ -20,7 +20,7 @@ CLI (click)
               └── ImageReader (Pillow) → (1, PIL.Image)           [image files]
                     └── QRDecoder (pyzbar → pylibdmtx) → raw barcode string
                           └── GS1Parser → GS1Record
-                                └── Formatter → JSON / NDJSON / CSV / table / GS1 / GS1-table
+                                └── Formatter → JSON / NDJSON / CSV / table / GS1 / GS1-table / GS1-CSV
 ```
 
 ---
@@ -39,7 +39,7 @@ CLI (click)
 | `processors/image_reader.py` | `ImageReader.iter_pages()` | `ImageError` | `(int, Image)` |
 | `processors/qr_decoder.py` | `decode_image()` (pyzbar → pylibdmtx) | **never** | `QRResult` |
 | `processors/dispatcher.py` | `iter_source()` routes files | `SourceError` | `(int, Image)` |
-| `formatters.py` | `format_json/ndjson/csv/table/gs1/gs1_table` | never | `str` |
+| `formatters.py` | `format_json/ndjson/csv/table/gs1/gs1_table/gs1_csv` | never | `str` |
 | `cli.py` | Orchestration + exit codes | catches all | — |
 
 ---
@@ -121,19 +121,33 @@ qr-decode [OPTIONS] FILE [FILE...]
 Options:
   --page INTEGER        Single page only (PDFs). Overrides --pages.
   --pages TEXT          Range: "1-10", "1,3,5", "1-5,8,10-12"
-  --output-format TEXT  json|ndjson|csv|table|gs1|gs1-table  [default: json]
-  --output-file PATH    Write to file instead of stdout
+  --output-format TEXT  json|ndjson|csv|table|gs1|gs1-table|gs1-csv  [default: json]
+  --output-file PATH    Write to file instead of stdout.
+  --output-dir PATH     Write one output file per source into this directory.
+                        Mutually exclusive with --output-file.
   --quiet               Suppress all stderr (for agent pipelines)
   --verbose             Debug logging to stderr
   --no-gs1              Skip GS1 parsing
-  --show-error          Add Error column to gs1-table output
-  --columns TEXT        Comma-separated columns for gs1-table
+  --show-error          Add Error column to gs1-table / gs1-csv output
+  --columns TEXT        Comma-separated columns for gs1-table / gs1-csv
   --help
 ```
 
 **Exit codes:** `0` all success · `1` partial failure · `2` fatal error
 
-### `gs1-table` Column Reference
+### File extension mapping for `--output-dir`
+
+| Format | Extension |
+|--------|-----------|
+| `json` | `.json` |
+| `ndjson` | `.ndjson` |
+| `csv` | `.csv` |
+| `table` | `.txt` |
+| `gs1` | `.txt` |
+| `gs1-table` | `.txt` |
+| `gs1-csv` | `.csv` |
+
+### `gs1-table` / `gs1-csv` Column Reference
 
 Default columns: `Source`, `Page`, `Status`, `GS1-ID`
 
@@ -153,18 +167,26 @@ Default columns: `Source`, `Page`, `Status`, `GS1-ID`
 Use `--show-error` to append the Error column, or `--columns` for full control:
 
 ```bash
+# Rich table (terminal display)
 qr-decode file.pdf --output-format gs1-table --columns "Source,Page,Status,GS1,Error"
+
+# Machine-readable CSV with same column selection
+qr-decode file.pdf --output-format gs1-csv --columns "Page,GS1-ID"
+
+# Batch: one CSV per PDF written to outputs/
+qr-decode qrcodes/*.pdf --output-format gs1-csv --columns "Page,GS1-ID" --output-dir outputs/
 ```
 
 ---
 
 ## Environment Variables
 
-| Variable           | Default   | Description |
-|--------------------|-----------|-------------|
-| `QR2S_DPI`         | `300`     | PDF rendering DPI |
-| `QR2S_OUTPUT_FORMAT` | `json`  | Default output format |
-| `QR2S_LOG_LEVEL`   | `WARNING` | Python logging level |
+| Variable             | Default   | Description |
+|----------------------|-----------|-------------|
+| `QR2S_DPI`           | `300`     | PDF rendering DPI |
+| `QR2S_OUTPUT_FORMAT` | `json`    | Default output format |
+| `QR2S_OUTPUT_DIR`    | —         | Default output directory (same as `--output-dir`) |
+| `QR2S_LOG_LEVEL`     | `WARNING` | Python logging level |
 
 ---
 

@@ -9,7 +9,9 @@ DEFAULT_COLORSPACE: str = 'rgb'
 
 # Output formats
 DEFAULT_OUTPUT_FORMAT: str = 'json'
-VALID_OUTPUT_FORMATS: frozenset[str] = frozenset({'json', 'ndjson', 'csv', 'table', 'gs1', 'gs1-table'})
+VALID_OUTPUT_FORMATS: frozenset[str] = frozenset({
+    'json', 'ndjson', 'csv', 'table', 'gs1', 'gs1-table', 'gs1-csv',
+})
 
 # GS1 decoding
 GS1_FNC1_CHARS: frozenset[str] = frozenset({'<', '\x1d'})
@@ -37,9 +39,21 @@ DMTX_FALLBACK_SCALES: tuple[float, ...] = (0.5, 0.67, 1.33)
 IMAGE_EXTENSIONS: frozenset[str] = frozenset({'.png', '.jpg', '.jpeg', '.tiff', '.tif', '.bmp', '.webp'})
 PDF_EXTENSIONS: frozenset[str] = frozenset({'.pdf'})
 
+# Maps output format name → file extension used by --output-dir
+FORMAT_EXTENSIONS: dict[str, str] = {
+    'json': '.json',
+    'ndjson': '.ndjson',
+    'csv': '.csv',
+    'table': '.txt',
+    'gs1': '.txt',
+    'gs1-table': '.txt',
+    'gs1-csv': '.csv',
+}
+
 # Environment variable names
 ENV_DPI: str = 'QR2S_DPI'
 ENV_OUTPUT_FORMAT: str = 'QR2S_OUTPUT_FORMAT'
+ENV_OUTPUT_DIR: str = 'QR2S_OUTPUT_DIR'
 ENV_LOG_LEVEL: str = 'QR2S_LOG_LEVEL'
 
 # Logging

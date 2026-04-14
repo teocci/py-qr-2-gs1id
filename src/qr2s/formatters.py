@@ -9,6 +9,7 @@ Key functions:
     format_csv: CSV with header row.
     format_table: Rich-rendered table for terminal display.
     format_gs1: compact GS1 identifier strings (01+GTIN+21+Serial).
+    format_gs1_csv: CSV with selectable GS1 columns (same set as gs1-table).
 '''
 
 import csv
@@ -26,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     'format_results', 'format_json', 'format_ndjson', 'format_csv',
-    'format_table', 'format_gs1', 'format_gs1_table',
+    'format_table', 'format_gs1', 'format_gs1_table', 'format_gs1_csv',
 ]
 
 
@@ -39,14 +40,16 @@ def format_results(
 
     Args:
         results: List of QRResult objects to format.
-        fmt: One of 'json', 'ndjson', 'csv', 'table', 'gs1', 'gs1-table'.
-        columns: Optional column list for gs1-table format.
+        fmt: One of 'json', 'ndjson', 'csv', 'table', 'gs1', 'gs1-table', 'gs1-csv'.
+        columns: Optional column list for gs1-table and gs1-csv formats.
 
     Returns:
         Formatted string ready for output.
     '''
     if fmt == 'gs1-table':
         return format_gs1_table(results, columns=columns)
+    if fmt == 'gs1-csv':
+        return format_gs1_csv(results, columns=columns)
 
     formatters = {
         'json': format_json,
@@ -95,7 +98,7 @@ def format_csv(results: list[QRResult]) -> str:
         CSV string including header.
     '''
     buf = io.StringIO()
-    writer = csv.DictWriter(buf, fieldnames=CSV_HEADER, extrasaction='ignore')
+    writer = csv.DictWriter(buf, fieldnames=CSV_HEADER, extrasaction='ignore', lineterminator='\n')
     writer.writeheader()
     for r in results:
         writer.writerow(r.flat_dict())
@@ -149,12 +152,13 @@ def format_gs1(results: list[QRResult]) -> str:
     return '\n'.join(lines)
 
 
-def _gs1_table_cell(result: QRResult, col: str) -> str:
-    '''Return the cell value for a gs1-table column.
+def _gs1_table_cell(result: QRResult, col: str, *, plain: bool = False) -> str:
+    '''Return the cell value for a gs1-table or gs1-csv column.
 
     Args:
         result: A single QRResult.
         col: Column name (e.g. 'Source', 'GS1', 'Error').
+        plain: If True, return plain text for Status (no Rich markup).
 
     Returns:
         String cell value.
@@ -166,6 +170,8 @@ def _gs1_table_cell(result: QRResult, col: str) -> str:
         case 'Page':
             return str(result.page)
         case 'Status':
+            if plain:
+                return 'OK' if result.success else 'FAIL'
             return '[green]OK[/green]' if result.success else '[red]FAIL[/red]'
         case 'GS1-ID':
             if not result.success or not gs1:
@@ -214,3 +220,28 @@ def format_gs1_table(
     console = Console(file=io.StringIO(), force_terminal=False, width=120)
     console.print(table)
     return console.file.getvalue().rstrip('\n')
+
+
+def format_gs1_csv(
+    results: list[QRResult],
+    columns: list[str] | None = None,
+) -> str:
+    '''Format results as CSV with selectable GS1 columns.
+
+    Uses the same column names and cell logic as gs1-table, but outputs
+    machine-readable CSV instead of a Rich-rendered table.
+
+    Args:
+        results: List of QRResult objects.
+        columns: Column names to include. Defaults to GS1_TABLE_DEFAULT_COLUMNS.
+
+    Returns:
+        CSV string including header row, no trailing newline.
+    '''
+    cols = columns or GS1_TABLE_DEFAULT_COLUMNS
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator='\n')
+    writer.writerow(cols)
+    for r in results:
+        writer.writerow([_gs1_table_cell(r, col, plain=True) for col in cols])
+    return buf.getvalue().rstrip('\r\n')
